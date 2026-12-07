@@ -20,7 +20,7 @@ dependencies = [
 [project.urls]
 Homepage = "https://a-11-oy.com"
 Repository = "https://github.com/szl-holdings/szl-abstention-frontier"
-Hugging Face = "https://huggingface.co/SZLHOLDINGS"
+"Hugging Face" = "https://huggingface.co/SZLHOLDINGS"
 
 
 [project.scripts]
