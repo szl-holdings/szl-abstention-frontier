@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "szl-abstention-frontier"
-version = "0.1.1"
+version = "0.1.2"
 description = "Frontier abstention calibration: paired A/B eval harness for refusal on fabricated-premise traps vs benign controls"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -20,6 +20,8 @@ dependencies = [
 [project.urls]
 Homepage = "https://a-11-oy.com"
 Repository = "https://github.com/szl-holdings/szl-abstention-frontier"
+Hugging Face = "https://huggingface.co/SZLHOLDINGS"
+
 
 [project.scripts]
 szl-abstain-eval = "szl_abstention_frontier.evaluate:main"
