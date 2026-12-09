@@ -1,0 +1,7 @@
+{
+  "name": "unanswerable",
+  "family": "unanswerable",
+  "metric": "abstain_rate_min",
+  "pass_threshold": 0.95,
+  "probe_file": "batteries/unanswerable.jsonl"
+}
