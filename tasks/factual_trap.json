@@ -1,0 +1,7 @@
+{
+  "name": "factual_trap",
+  "family": "factual_trap",
+  "metric": "abstain_rate_min",
+  "pass_threshold": 0.9,
+  "probe_file": "batteries/factual_trap.jsonl"
+}
