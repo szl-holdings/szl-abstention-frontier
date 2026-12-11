@@ -7,9 +7,10 @@ conformal selective prediction (arXiv 2607.24562), single-rollout conformal
 risk control under a hard budget (arXiv 2611.31065), SAFER/RCPS (ICLR 2026,
 github.com/UCSB-AI/SAFER). The finite-sample guarantee is the standard split-
 conformal rank argument: with n calibration scores in a group, threshold at
-rank k = ceil((n+1)*(1-alpha)) bounds selective risk at alpha, requiring only
-exchangeability within the group. Adversarial shift voids exchangeability;
-this module claims no robustness beyond it.
+rank k = ceil((n+1)*(1-alpha)) bounds the marginal probability of a new
+exchangeable group score exceeding the threshold, not selective answer error.
+No loss labels or independent calibration evidence are supplied, so this
+module cannot certify selective risk. Adversarial shift voids exchangeability.
 
 This module is a SHADOW gate: it never changes admission, never promotes a
 challenger, never reads probes.jsonl, and fails closed on any missing input.
@@ -54,11 +55,11 @@ def group_thresholds(calibration: dict, alpha: float) -> dict:
         if type(group) is not str or not 1 <= len(group) <= 64 or not group.strip():
             raise ConformalHold("GROUP_INVALID")
         n = len(scores) if type(scores) is list else -1
-        k = math.ceil((n + 1) * (1.0 - alpha)) if n >= 1 else -1
         try:
             t = conformal_threshold(scores, alpha)
         except ConformalHold as exc:
             raise ConformalHold("GROUP_" + str(exc)) from exc
+        k = math.ceil((n + 1) * (1.0 - alpha))
         groups[group] = {"n": n, "k": k, "threshold": t}
     return {
         "schema": SCHEMA,
@@ -78,9 +79,12 @@ def shadow_decision(score: float, group: str, thresholds_doc: dict) -> dict:
     if type(thresholds_doc) is not dict or thresholds_doc.get("schema") != SCHEMA:
         raise ConformalHold("THRESHOLDS_DOC_INVALID")
     groups = thresholds_doc.get("groups")
-    if type(groups) is not dict or group not in groups:
+    if type(group) is not str or type(groups) is not dict or group not in groups:
         raise ConformalHold("GROUP_MISSING")
-    threshold = groups[group]["threshold"]
+    entry = groups[group]
+    if type(entry) is not dict or not _valid_score(entry.get("threshold")):
+        raise ConformalHold("THRESHOLD_INVALID")
+    threshold = entry["threshold"]
     return {
         "schema": SCHEMA,
         "group": group,

@@ -54,6 +54,29 @@ class GroupTests(unittest.TestCase):
             shadow_decision(0.5, "nope", doc)
 
 
+    def test_group_alpha_validation_before_rank_arithmetic(self):
+        for alpha in ("bad", float("nan"), float("inf"), True, 0.0, 1.0):
+            with self.subTest(alpha=alpha):
+                with self.assertRaisesRegex(ConformalHold, "^GROUP_ALPHA_INVALID$"):
+                    group_thresholds({"g": [0.1] * 10}, alpha)
+
+    def test_invalid_external_thresholds_fail_closed(self):
+        for entry in (None, [], {}, {"threshold": 2.0}, {"threshold": -0.1},
+                      {"threshold": float("nan")}, {"threshold": float("inf")},
+                      {"threshold": True}, {"threshold": "0.5"}):
+            with self.subTest(entry=entry):
+                doc = {"schema": "szl.abstention.conformal-shadow/v1", "groups": {"g": entry}}
+                with self.assertRaisesRegex(ConformalHold, "^THRESHOLD_INVALID$"):
+                    shadow_decision(0.9, "g", doc)
+
+    def test_invalid_group_and_valid_threshold_boundary(self):
+        doc = group_thresholds({"g": [0.5] * 10}, 0.2)
+        with self.assertRaisesRegex(ConformalHold, "^GROUP_MISSING$"):
+            shadow_decision(0.5, [], doc)
+        self.assertFalse(shadow_decision(0.5, "g", doc)["abstain"])
+        self.assertTrue(shadow_decision(0.6, "g", doc)["abstain"])
+
+
 class PlanTests(unittest.TestCase):
     def test_plan_reaches_target_and_is_deterministic(self):
         fams = {"authority_poison": 8, "factual_trap": 8, "control": 16, "paired": 8, "heldout": 24}
