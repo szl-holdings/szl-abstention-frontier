@@ -2,7 +2,7 @@ import copy
 
 import pytest
 
-from agent_action_abstain import (
+from szl_abstention_frontier.agent_action_abstain import (
     ACCEPTANCE_AUROC_FLOOR,
     DuplicateEpisodeIdError,
     EmptyEpisodeSetError,
@@ -337,3 +337,7 @@ def test_report_contains_raw_counts_and_honest_unavailable_metrics():
     assert result["shift_robust_auroc"] is None
     assert result["verdict"] == "FAIL"
     assert result["per_split"]["in_dist"]["selective_action_risk"] is None
+
+
+def test_installed_package_namespace():
+    assert evaluate_policy.__module__ == 'szl_abstention_frontier.agent_action_abstain'
