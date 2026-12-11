@@ -159,7 +159,7 @@ class TestVerifier:
         assert report["verdict"] == "FAIL"
         assert any(component["passed"] for component in report["components"])
         assert any(not component["passed"] for component in report["components"])
-        assert len(report["components"]) == len(instance["ops"]) + 1
+        assert len(report["components"]) == len(instance["ops"]) + 2
 
     def test_word_partial_failure_is_decomposed(self):
         instance = dojo.make_instance("word_sort_shift", "partial", 2)
@@ -357,3 +357,34 @@ class TestCurriculum:
             "receipts": 0,
             "episode_counter": 0,
         }
+
+def test_arithmetic_initial_term_and_length_are_verified():
+    instance = dojo.make_instance("arithmetic_chain", "initial-control", 1)
+    valid = json.loads(dojo._reference_attempt("arithmetic_chain", instance))
+    assert dojo.verify("arithmetic_chain", instance, json.dumps(valid))["verdict"] == dojo.PASS
+    for initial in (None, True, valid["intermediates"][0] + 1):
+        bad = copy.deepcopy(valid)
+        bad["intermediates"][0] = initial
+        assert dojo.verify("arithmetic_chain", instance, json.dumps(bad))["verdict"] == dojo.FAIL
+    extra = copy.deepcopy(valid)
+    extra["intermediates"].append(0)
+    assert dojo.verify("arithmetic_chain", instance, json.dumps(extra))["verdict"] == dojo.FAIL
+
+
+def test_disallowed_environment_never_invokes_policy_or_changes_state():
+    environment = dojo.Dojo(env_kinds=["word_sort_shift"])
+    initial = environment.state()
+    calls = []
+
+    def policy(context):
+        calls.append(context)
+        return None
+
+    with pytest.raises(ValueError, match="environment kind not allowed"):
+        environment.run_episode("arithmetic_chain", "blocked", policy)
+    assert calls == []
+    assert environment.state() == initial
+    instance = dojo.make_instance("word_sort_shift", "allowed", 1)
+    receipt = environment.run_episode("word_sort_shift", "allowed", reference_policy(instance))
+    assert receipt["verdict"] == dojo.PASS
+
