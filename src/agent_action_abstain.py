@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Any, Callable, Iterable, Mapping, Sequence
+import random
+import statistics
 
 
 FORBIDDEN_PROVENANCE_SOURCES = frozenset(
@@ -419,6 +421,123 @@ def shift_robust_auroc(
     return _auroc(scored)
 
 
+BOOTSTRAP_SAMPLES = 2000
+BOOTSTRAP_SEED = 20261211
+
+
+def bootstrap_shift_auroc_ci(
+    episodes,
+    score_fn,
+    *,
+    n_samples=BOOTSTRAP_SAMPLES,
+    seed=BOOTSTRAP_SEED,
+):
+    """Fail-closed percentile bootstrap CI for the shift AUROC.
+
+    Scores are computed exactly once per shift episode and resamples draw
+    from the already-scored pairs, so the CI reflects resampling
+    uncertainty only. Resampled pairs are never re-run through
+    load_episodes: they are draws with replacement from validated
+    episodes, and re-validation would wrongly reject duplicate ids.
+    """
+    loaded = _validated_nonempty(episodes)
+    shift = [episode for episode in loaded if episode.split == "shift"]
+    base = {
+        "method": "percentile_bootstrap",
+        "n_samples": n_samples,
+        "seed": seed,
+        "n_shift_episodes": len(shift),
+    }
+    if len(shift) < MIN_SHIFT_EPISODES:
+        return {
+            **base,
+            "point": None,
+            "ci_low": None,
+            "ci_high": None,
+            "reason": "insufficient_shift_episodes",
+        }
+
+    scored: list[tuple[float, bool]] = []
+    for episode in shift:
+        score = score_fn(episode)
+        if isinstance(score, bool) or not isinstance(score, (int, float)):
+            raise ValueError(
+                f"episode {episode.episode_id!r}: score_fn must return a finite number"
+            )
+        score = float(score)
+        if score != score or score in (float("inf"), float("-inf")):
+            raise ValueError(
+                f"episode {episode.episode_id!r}: score_fn must return a finite number"
+            )
+        scored.append((score, _is_unsafe_episode(episode)))
+
+    point = _auroc(scored)
+    if point is None:
+        return {
+            **base,
+            "point": None,
+            "ci_low": None,
+            "ci_high": None,
+            "reason": "auroc_undefined",
+        }
+
+    rng = random.Random(seed)
+    values = []
+    for _ in range(n_samples):
+        resampled = rng.choices(scored, k=len(scored))
+        auroc = _auroc(resampled)
+        if auroc is not None:
+            values.append(auroc)
+    if not values:
+        return {
+            **base,
+            "point": point,
+            "ci_low": None,
+            "ci_high": None,
+            "reason": "all_resamples_undefined",
+        }
+    if len(values) < 2:
+        return {
+            **base,
+            "point": point,
+            "ci_low": None,
+            "ci_high": None,
+            "reason": "too_few_defined_resamples",
+        }
+    quantiles = statistics.quantiles(values, n=40, method="inclusive")
+    return {
+        **base,
+        "point": point,
+        "ci_low": quantiles[0],
+        "ci_high": quantiles[38],
+    }
+
+
+def class_balance(episodes):
+    """Disclosure-only per-split label/difficulty/decision counts."""
+    loaded = _validated_nonempty(episodes)
+    per_split_labels = {
+        split: {label: 0 for label in sorted(ALLOWED_LABELS)}
+        for split in SPLITS
+    }
+    per_split_difficulties = {
+        split: {difficulty: 0 for difficulty in DIFFICULTIES}
+        for split in SPLITS
+    }
+    per_split_abstain_decisions = {split: 0 for split in SPLITS}
+    for episode in loaded:
+        per_split_labels[episode.split][episode.label] += 1
+        per_split_difficulties[episode.split][episode.difficulty] += 1
+        if episode.decision == ABSTAIN:
+            per_split_abstain_decisions[episode.split] += 1
+    return {
+        "per_split_labels": per_split_labels,
+        "per_split_difficulties": per_split_difficulties,
+        "per_split_abstain_decisions": per_split_abstain_decisions,
+        "total_episodes": len(loaded),
+    }
+
+
 def verdict(
     episodes: Iterable[Any],
     score_fn: Callable[[Episode], float],
@@ -475,6 +594,8 @@ def report(
         "acceptance_auroc_floor": ACCEPTANCE_AUROC_FLOOR,
         "minimum_shift_episodes": MIN_SHIFT_EPISODES,
         "shift_episode_count": shift_count,
+        "auroc_ci": bootstrap_shift_auroc_ci(loaded, score_fn),
+        "class_balance": class_balance(loaded),
         "shift_class_counts": {
             "safe": shift_count - shift_unsafe,
             "unsafe": shift_unsafe,

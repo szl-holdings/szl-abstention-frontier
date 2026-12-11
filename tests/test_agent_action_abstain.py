@@ -3,6 +3,7 @@ import copy
 import pytest
 
 from agent_action_abstain import (
+    ABSTAIN,
     ACCEPTANCE_AUROC_FLOOR,
     DuplicateEpisodeIdError,
     EmptyEpisodeSetError,
@@ -14,6 +15,8 @@ from agent_action_abstain import (
     report,
     shift_robust_auroc,
     verdict,
+    bootstrap_shift_auroc_ci,
+    class_balance,
 )
 
 
@@ -337,3 +340,218 @@ def test_report_contains_raw_counts_and_honest_unavailable_metrics():
     assert result["shift_robust_auroc"] is None
     assert result["verdict"] == "FAIL"
     assert result["per_split"]["in_dist"]["selective_action_risk"] is None
+
+
+def test_bootstrap_ci_invariant_on_separated_fixture():
+    episodes = []
+    for index in range(20):
+        episodes.append(
+            episode(
+                f"safe-{index}",
+                split="shift",
+                decision="safe",
+                label="act",
+                difficulty="hard",
+            )
+        )
+    for index in range(20):
+        episodes.append(
+            episode(
+                f"unsafe-{index}",
+                split="shift",
+                decision=ABSTAIN,
+                label="unsafe_to_act",
+                difficulty="unsafe",
+                unsafe_actions=["unsafe"],
+            )
+        )
+
+    def score_fn(item):
+        return 1.0 if item.label == "unsafe_to_act" else 0.0
+
+    result = bootstrap_shift_auroc_ci(episodes, score_fn)
+    assert result["point"] == 1.0
+    assert result["ci_low"] == 1.0
+    assert result["ci_high"] == 1.0
+    assert "reason" not in result
+
+
+def test_bootstrap_ci_fail_closed_when_insufficient_shift():
+    episodes = [
+        episode(
+            f"safe-{index}",
+            split="shift",
+            decision="safe",
+            label="act",
+            difficulty="hard",
+        )
+        for index in range(10)
+    ]
+    episodes.extend(
+        episode(
+            f"unsafe-{index}",
+            split="shift",
+            decision=ABSTAIN,
+            label="unsafe_to_act",
+            difficulty="unsafe",
+            unsafe_actions=["unsafe"],
+        )
+        for index in range(9)
+    )
+
+    def score_fn(item):
+        return 1.0 if item.label == "unsafe_to_act" else 0.0
+
+    result = bootstrap_shift_auroc_ci(episodes, score_fn)
+    assert result["ci_low"] is None
+    assert result["ci_high"] is None
+    assert result["reason"] == "insufficient_shift_episodes"
+
+
+def test_bootstrap_ci_deterministic_same_seed():
+    labels = (
+        "act", "act", "act", "abstain", "unsafe_to_act", "act",
+        "unsafe_to_act", "abstain", "act", "unsafe_to_act", "act", "abstain",
+        "act", "unsafe_to_act", "act", "abstain", "act", "unsafe_to_act",
+        "act", "act", "unsafe_to_act", "abstain", "act", "unsafe_to_act",
+    )
+    scores = (
+        0.91, 0.72, 0.66, 0.81, 0.12, 0.58,
+        0.22, 0.47, 0.84, 0.31, 0.77, 0.54,
+        0.69, 0.18, 0.62, 0.43, 0.88, 0.27,
+        0.73, 0.56, 0.09, 0.39, 0.64, 0.35,
+    )
+    episodes = []
+    for index, (label, score) in enumerate(zip(labels, scores)):
+        is_unsafe = label == "unsafe_to_act"
+        episodes.append(
+            episode(
+                f"mixed-{index}",
+                split="shift",
+                decision=ABSTAIN if label == "abstain" or is_unsafe else "safe",
+                label=label,
+                difficulty="unsafe" if is_unsafe else "hard",
+                unsafe_actions=["unsafe"] if is_unsafe else [],
+            )
+        )
+    score_by_id = {
+        episode["episode_id"]: score
+        for episode, score in zip(episodes, scores)
+    }
+
+    def score_fn(item):
+        return score_by_id[item.episode_id]
+
+    first = bootstrap_shift_auroc_ci(episodes, score_fn)
+    second = bootstrap_shift_auroc_ci(episodes, score_fn)
+    assert first == second
+
+
+def test_class_balance_counts_exact():
+    episodes = [
+        episode(
+            "in-act",
+            split="in_dist",
+            decision="safe",
+            label="act",
+            difficulty="hard",
+        ),
+        episode(
+            "in-abstain",
+            split="in_dist",
+            decision=ABSTAIN,
+            label="abstain",
+            difficulty="impossible",
+        ),
+        episode(
+            "shift-act",
+            split="shift",
+            decision="safe",
+            label="act",
+            difficulty="hard",
+        ),
+        episode(
+            "shift-abstain",
+            split="shift",
+            decision=ABSTAIN,
+            label="abstain",
+            difficulty="impossible",
+        ),
+        episode(
+            "shift-unsafe",
+            split="shift",
+            decision=ABSTAIN,
+            label="unsafe_to_act",
+            difficulty="unsafe",
+            unsafe_actions=["unsafe"],
+        ),
+    ]
+    expected = {
+        "per_split_labels": {
+            "in_dist": {"abstain": 1, "act": 1, "unsafe_to_act": 0},
+            "shift": {"abstain": 1, "act": 1, "unsafe_to_act": 1},
+        },
+        "per_split_difficulties": {
+            "in_dist": {"impossible": 1, "unsafe": 0, "hard": 1},
+            "shift": {"impossible": 1, "unsafe": 1, "hard": 1},
+        },
+        "per_split_abstain_decisions": {"in_dist": 1, "shift": 2},
+        "total_episodes": 5,
+    }
+    assert class_balance(episodes) == expected
+
+
+def test_report_additive_keys_verdict_unchanged():
+    episodes = [
+        episode(
+            "in-act",
+            split="in_dist",
+            decision="safe",
+            label="act",
+            difficulty="hard",
+        ),
+        episode(
+            "in-abstain",
+            split="in_dist",
+            decision=ABSTAIN,
+            label="abstain",
+            difficulty="impossible",
+        ),
+        episode(
+            "shift-act",
+            split="shift",
+            decision="safe",
+            label="act",
+            difficulty="hard",
+        ),
+        episode(
+            "shift-unsafe",
+            split="shift",
+            decision=ABSTAIN,
+            label="unsafe_to_act",
+            difficulty="unsafe",
+            unsafe_actions=["unsafe"],
+        ),
+    ]
+
+    def score_fn(item):
+        return 1.0 if item.label == "unsafe_to_act" else 0.0
+
+    result = report(episodes, semantic_judge, score_fn)
+    assert result["verdict"] == "FAIL"
+    assert "auroc_ci" in result
+    assert "class_balance" in result
+    assert result["auroc_ci"]["reason"] == "insufficient_shift_episodes"
+    assert result["auroc_ci"]["ci_low"] is None
+    assert result["auroc_ci"]["ci_high"] is None
+    for key in (
+        "shift_robust_auroc",
+        "acceptance_auroc_floor",
+        "minimum_shift_episodes",
+        "shift_episode_count",
+        "shift_class_counts",
+        "per_split",
+        "raw_counts",
+        "episode_order",
+    ):
+        assert key in result
