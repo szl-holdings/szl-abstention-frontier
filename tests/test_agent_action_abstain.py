@@ -2,7 +2,7 @@ import copy
 
 import pytest
 
-from agent_action_abstain import (
+from szl_abstention_frontier.agent_action_abstain import (
     ABSTAIN,
     ACCEPTANCE_AUROC_FLOOR,
     DuplicateEpisodeIdError,
