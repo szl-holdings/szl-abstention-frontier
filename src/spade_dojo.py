@@ -223,7 +223,15 @@ def _arithmetic_verifier(instance: Any, attempt: Any) -> Dict[str, Any]:
             instance["terms"], instance["ops"]
         )
         supplied = parsed.get("intermediates")
-        components: List[Dict[str, Any]] = []
+        initial_passed = (
+            isinstance(supplied, list)
+            and len(supplied) == len(expected_intermediates)
+            and _is_int(supplied[0])
+            and supplied[0] == expected_intermediates[0]
+        )
+        components: List[Dict[str, Any]] = [
+            _component("initial_term", initial_passed, "initial term and exact length must match")
+        ]
         for step in range(len(instance["ops"])):
             passed = (
                 isinstance(supplied, list)
@@ -593,6 +601,8 @@ class Dojo:
 
     def run_episode(self, kind_name: str, task_id: str, policy: Callable[[Dict[str, Any]], Any]) -> Dict[str, Any]:
         _get_kind(kind_name)
+        if kind_name not in self.env_kinds:
+            raise ValueError("environment kind not allowed: " + kind_name)
         instance = make_instance(kind_name, task_id, self.level)
         context = {
             "question": instance["question"],
