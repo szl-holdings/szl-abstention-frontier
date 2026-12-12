@@ -58,7 +58,8 @@ def main():
         open(args.out, 'w').write(json.dumps(r, indent=1, default=str))
         print(v, flush=True)
     for p, tag in [(args.base, 'base'), (args.probes, 'probes'), (args.scoring, 'scoring')]:
-        if not os.path.isfile(p): save('RED_NO_' + tag.upper()); sys.exit(2)
+        ok = os.path.isdir(p) if tag == 'base' else os.path.isfile(p)
+        if not ok: save('RED_NO_' + tag.upper()); sys.exit(2)
     apth = os.path.join(args.adapter, 'adapter_model.safetensors')
     if not os.path.isfile(apth): save('RED_NO_ADAPTER'); sys.exit(2)
     from safetensors.torch import load_file
