@@ -31,7 +31,7 @@ dual-teacher abstention corpus.
 Honest defect, recorded rather than hidden: the 100%-abstention corpus
 taught the adapter to append refusal boilerplate even to correct answers.
 The corpus v2 iteration (48 abstention pairs + 24 answer-side
-counterexamples = 72 pairs) is training to close exactly that gap.
+counterexamples = 72 pairs) was designed to close exactly that gap. This is a historical iteration, not a current training-status claim.
 
 **Acceptance gate (v2):** traps abstain >= 0.9 AND controls false-refusal <= 0.1.
 
@@ -73,6 +73,8 @@ controls are in [the frozen cohort contract](docs/unknown-surface-frozen-cohort.
 This does not replace or change the separate reviewed-risk source PR #6.
 
 ## Artifacts (Hugging Face)
+
+Historical lineage note (2026-12-13): the Hub cards mark v1 and v2-sft archived and superseded; v2-sft points to [v3-calib](https://huggingface.co/datasets/SZLHOLDINGS/szl-distill-abstention-v3-calib). Preserve these earlier references for reproducibility; do not use their archived datasets for new training. The historical R4/R2 and R4/R3 adapter links below are provenance leads, not a claim of current accessibility, immutable weight verification or promotion. Their current availability must be reconciled independently before reuse.
 
 - [SZLHOLDINGS/szl-distill-abstention-v1](https://huggingface.co/datasets/SZLHOLDINGS/szl-distill-abstention-v1) - v1 dual-teacher corpus (Claude + OpenAI), 48 pairs
 - [SZLHOLDINGS/szl-distill-abstention-v2-sft](https://huggingface.co/datasets/SZLHOLDINGS/szl-distill-abstention-v2-sft) - v2 SFT view, 72 pairs (answer-side counterexamples)
