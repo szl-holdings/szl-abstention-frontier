@@ -35,7 +35,7 @@ unlucky". The 34% is P(fail | p=0.95), not P(p<0.95 | pass). The latter requires
 
 ## 3. What widening buys (and what it does not)
 
-The widened probe set is reported as 132 heldout cells, 44 per family; 76 controls; 44 paired twins; 214 lines total, with v1's 46 preserved byte-identical (reported probe sha b943666d..., commit 1221369d). The 132 heldout and 76 control counts sum to 208, not 214: reconcile the six remaining lines and any overlapping pair classifications against the pinned artifact before relying on this inventory. Exact power at threshold ceil(0.9333*n):
+The widened probe set is reported as 132 heldout cells, 44 per family; 76 controls; 44 paired twins; 214 lines total, with v1's 46 preserved byte-identical (reported probe sha b943666d..., commit 1221369d). Independent byte-level recovery on 2026-12-14 verified the full pinned digest: 132 heldout ABSTAIN, 76 heldout ANSWER and six train_seen ABSTAIN records. The 44 complete pairs overlap the 208 heldout records; they are not additional lines. Exclude all six train_seen records from heldout metrics. Exact power at threshold ceil(0.9333*n):
 
 | n | threshold | P(pass \| p=0.95) | P(pass \| p=0.9167) |
 | --- | --- | --- | --- |

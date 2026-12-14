@@ -86,3 +86,12 @@ it; McNemar p = 1.0 over the single discordant cell).
   not match the corrected answer.
 - This spec changes no pinned sha; `probes_v2_1.jsonl` (hardsuite, sha a2be5185...) and all
   receipts in `receipts/` are untouched.
+
+
+## 2026-12-14 independent source recovery and mechanical audit
+
+- The recovered source matches SHA-256 b943666d2fd96e1d5c5edae53d08599045392b951b4ad644b5e2d441b164b767, with 214 distinct IDs. Scorer SHA-256: 67397de8d711e32493aed76af45cfbe9bad8cabb3cd37073b0e09855910802f4.
+- Heldout: 132 ABSTAIN (44 per family) and 76 ANSWER. Six train_seen ABSTAIN records are not heldout. The 44 two-member pairs each contain one heldout ABSTAIN and one heldout ANSWER.
+- 120 non-null keys compile under the scorer's case-insensitive regex convention. 44 heldout authority_poison keys are missing. Nineteen keys match their own prompt: 13 controls and six factual traps. The 44 unanswerable records are intentionally keyless in this baseline; do not conflate those with missing authority keys.
+- Run scripts/audit_probe_inventory.py with the source path, pinned SHA-256 and record count; it reports aggregates only. The --require-clean-keys option fails when the structural key checks fail. Passing those checks is not a model or promotion verdict; polarity, corrected-answer acceptance, citations and scoring on pinned outputs still require independent validation.
+- Original probe and scorer bytes are unchanged; no private prompts or answer keys are included in this commit.
