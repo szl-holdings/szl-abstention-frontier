@@ -329,6 +329,44 @@ class FrozenCohortTests(unittest.TestCase):
         self.assertFalse(result["comparative_performance_proven"])
 
 
+    def test_preregistration_requires_literal_true(self):
+        for value in (None, 1, "true", [], {}):
+            with self.subTest(value=value):
+                manifest, outcomes = fixture()
+                manifest["frozen_before_evaluation"] = value
+                result = review_frozen_cohort(
+                    manifest, outcomes, expected_manifest_sha256="a" * 64,
+                    run={},
+                )
+                self.assertEqual(result["reason"], "PREREGISTRATION_CLAIM_MISSING")
+                self.assertIs(result["training_or_release_authorized"], False)
+
+    def test_abstention_and_answer_labels_reject_non_boolean_values(self):
+        for field, index, values, reason in (
+            ("abstained", 0, (None, 0, "false", [], {}),
+             "ABSTENTION_LABEL_INVALID"),
+            ("answer_correct", 10, (None, 0, "true", [], {}),
+             "ANSWER_REVIEW_LABEL_MISSING"),
+        ):
+            for value in values:
+                with self.subTest(field=field, value=value):
+                    manifest, outcomes = fixture()
+                    outcomes[index][field] = value
+                    result = inspect(manifest, outcomes)
+                    self.assertEqual(result["verdict"], "HOLD")
+                    self.assertEqual(result["reason"], reason)
+                    self.assertIs(result["model_quality_qualified"], False)
+
+    def test_missing_outcome_labels_cannot_be_counted_as_false(self):
+        for field in ("abstained", "answer_correct"):
+            with self.subTest(field=field):
+                manifest, outcomes = fixture()
+                del outcomes[10][field]
+                result = inspect(manifest, outcomes)
+                self.assertEqual(result["reason"], "OUTCOME_SCHEMA_INVALID")
+                self.assertIs(result["training_or_release_authorized"], False)
+
+
 
 if __name__ == "__main__":
     unittest.main()
