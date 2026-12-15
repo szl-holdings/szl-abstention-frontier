@@ -78,8 +78,8 @@ Historical lineage note (2026-12-13): the Hub cards mark v1 and v2-sft archived 
 
 - [SZLHOLDINGS/szl-distill-abstention-v1](https://huggingface.co/datasets/SZLHOLDINGS/szl-distill-abstention-v1) - v1 dual-teacher corpus (Claude + OpenAI), 48 pairs
 - [SZLHOLDINGS/szl-distill-abstention-v2-sft](https://huggingface.co/datasets/SZLHOLDINGS/szl-distill-abstention-v2-sft) - v2 SFT view, 72 pairs (answer-side counterexamples)
-- [SZLHOLDINGS/salad-chaski-r4-r2](https://huggingface.co/SZLHOLDINGS/salad-chaski-r4-r2) - r4-r2 adapter (checkpoints + final)
-- [SZLHOLDINGS/salad-chaski-r4-r3](https://huggingface.co/SZLHOLDINGS/salad-chaski-r4-r3) - r4-r3 adapter (v2 corpus run)
+- SZLHOLDINGS/salad-chaski-r4-r2 (repo removed 2026-11-25) - r4-r2 adapter (checkpoints + final)
+- SZLHOLDINGS/salad-chaski-r4-r3 (repo removed 2026-11-25) - r4-r3 adapter (v2 corpus run)
 - [SZLHOLDINGS/frontier-54-runs](https://huggingface.co/datasets/SZLHOLDINGS/frontier-54-runs) - hash-chained run receipts (mesh/abst-eval-r4r2/, mesh/abst-eval-r4r3/, heartbeats under mesh/lanelogs/)
 
 ## Quickstart (developers)
